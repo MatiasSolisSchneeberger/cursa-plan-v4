@@ -52,3 +52,6 @@ supabase/migrations
 .vscode/
 estructura.md
 skills-lock.json
+
+# Resoluciones: los PDF quedan solo en local
+resoluciones/**/*.[pP][dD][fF]
