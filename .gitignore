@@ -54,4 +54,4 @@ estructura.md
 skills-lock.json
 
 # Resoluciones: los PDF quedan solo en local
-resoluciones/**/*.[pP][dD][fF]
+**/resoluciones/**/*.[pP][dD][fF]
