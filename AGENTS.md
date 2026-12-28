@@ -67,6 +67,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
         <Card key="{id}" price="{price}" title="{title}"/>
     ));
     ```
+### Antes de crear un Pull Request
+- Correr `npm test`, `npm run build` y `npm run lint`. Tests y build deben pasar, y el lint no debe sumar errores nuevos.
+- Pedirle al usuario que corra `/code-review low`. No crear el PR hasta que lo haya corrido y se hayan resuelto o descartado los hallazgos.
 
 ## 5. Estructura de Carpetas
 root/
