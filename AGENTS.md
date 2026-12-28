@@ -44,6 +44,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - ❌ NO modificar esquemas de base de datos directamente; usar migraciones.
 - ❌ NO dejar comentarios de código muerto o `console.log` en commit.
 - ❌ NO subir nada a git, solamente dejar el texto del nombre y la descripcion del commit.
+- ❌ NO tocar git (commits, pull, push, cambios en el repo) sin autorización explícita. Si autorizo, siempre preguntá si quiero darle co-autoría a Claude en el commit o no.
 
 ### Convenciones de JavaScript / TypeScript
 
@@ -66,6 +67,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
         <Card key="{id}" price="{price}" title="{title}"/>
     ));
     ```
+### Antes de crear un Pull Request
+- Correr `npm test`, `npm run build` y `npm run lint`. Tests y build deben pasar, y el lint no debe sumar errores nuevos.
+- Pedirle al usuario que corra `/code-review low`. No crear el PR hasta que lo haya corrido y se hayan resuelto o descartado los hallazgos.
 
 ## 5. Estructura de Carpetas
 root/

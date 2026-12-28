@@ -50,6 +50,8 @@ export function esDiaHabil(fecha: Date, feriados: ReadonlySet<string>): boolean 
 
 	if (diaSemana === 0 || diaSemana === 6) return false
 
+	if (Number.isNaN(fecha.getTime())) return false
+
 	const clave = claveFecha(fecha)
 	if (feriados.has(clave)) return false
 
@@ -61,12 +63,8 @@ export function esDiaHabil(fecha: Date, feriados: ReadonlySet<string>): boolean 
  * cantidad días hábiles; devuelve esa fecha.
  * Tope de seguridad a 60 días para evitar loops infinitos.
  */
-export function restarDiasHabiles(
-	fechaInicial: Date,
-	cantidad: number,
-	feriados: ReadonlySet<string>,
-): Date {
-	let cursor = new Date(fechaInicial)
+export function restarDiasHabiles(fechaInicial: Date, cantidad: number, feriados: ReadonlySet<string>): Date {
+	const cursor = new Date(fechaInicial)
 	cursor.setDate(cursor.getDate() - 1)
 
 	let diasEncontrados = 0
@@ -90,11 +88,7 @@ export function restarDiasHabiles(
  * Cuenta días hábiles en el intervalo cerrado [desde, hasta].
  * Si hasta < desde devuelve 0.
  */
-export function contarDiasHabiles(
-	desde: Date,
-	hasta: Date,
-	feriados: ReadonlySet<string>,
-): number {
+export function contarDiasHabiles(desde: Date, hasta: Date, feriados: ReadonlySet<string>): number {
 	if (hasta < desde) return 0
 
 	let count = 0
