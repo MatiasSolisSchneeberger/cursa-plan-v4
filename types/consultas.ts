@@ -224,7 +224,6 @@ export interface DatosMateriaDetalle {
 	nombre: string;
 	slug: string;
 	dictados: DictadosAgrupados["dictados"];
-	fechasExamenes: FechaExamenDetalle[];
 	plan: {
 		id: number;
 		anioInicio: number;

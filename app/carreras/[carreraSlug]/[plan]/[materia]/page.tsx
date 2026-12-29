@@ -4,7 +4,7 @@ import Link from "next/link"
 import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import { createClient } from "@/utils/supabase/server"
-import { getMateriaDetalle, getFeriados } from "@/lib/carreras"
+import { getMateriaDetalle, getFechasExamenes, getFeriados } from "@/lib/carreras"
 import { getCurrentUser } from "@/lib/auth"
 import { getHoyLocal, parseFechaLocal } from "@/utils/diasHabiles"
 import { rutaPlan, rutaMateria } from "@/lib/rutas"
@@ -93,6 +93,8 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 		notFound()
 	}
 	const setFeriados = new Set(feriados)
+	// null significa que la consulta falló, que no es lo mismo que no tener mesas
+	const fechasExamenes = await getFechasExamenes(materia.id).catch(() => null)
 	const [dictado, ...otrosDictados] = materia.dictados
 	const tieneVariosDictados = otrosDictados.length > 0
 
@@ -120,7 +122,7 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 	// Fechas de exámenes
 	const hoyLocal = getHoyLocal()
 
-	const fechasOrdenadas = (materia.fechasExamenes || [])
+	const fechasOrdenadas = (fechasExamenes ?? [])
 		.map(({ id, fecha, resolucion }) => ({
 			id,
 			fecha,
@@ -279,7 +281,16 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 						</ItemContent>
 					</Item>
 
-					{fechasOrdenadas.length === 0 ? (
+					{fechasExamenes === null ? (
+						<Card>
+							<CardContent className="flex items-center gap-3 py-6">
+								<IconAlertCircle className="size-5 text-warning" />
+								<span className="text-muted-foreground">
+									No pudimos cargar las mesas. Probá de nuevo en unos minutos.
+								</span>
+							</CardContent>
+						</Card>
+					) : fechasOrdenadas.length === 0 ? (
 						<Card>
 							<CardContent className="flex items-center gap-3 py-6">
 								<IconCalendarOff className="size-5 text-muted-foreground" />

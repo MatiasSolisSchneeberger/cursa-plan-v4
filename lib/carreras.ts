@@ -15,6 +15,7 @@ import type {
 	DatosDashboardUsuario,
 	DatosSeguimientoPlan,
 	DatosMateriaDetalle,
+	FechaExamenDetalle,
 	PerfilUsuario,
 	TurnoExamenBD,
 	InscripcionBD,
@@ -928,16 +929,42 @@ export async function getMateriaDetalle(
 		})),
 	)
 
+	return {
+		id: Number(typedRow.materia?.id || 0),
+		nombre: typedRow.materia?.nombre || "",
+		slug: typedRow.materia?.slug || "",
+		dictados,
+		plan: {
+			id: Number(typedRow.plan?.id || 0),
+			anioInicio: Number(typedRow.plan?.anio_inicio || 0),
+			carrera: {
+				nombre: typedRow.plan?.carreras?.nombre || "",
+				slug: typedRow.plan?.carreras?.slug || "",
+			},
+		},
+		correlativas,
+	}
+}
+
+/**
+ * Obtiene las mesas de examen de una materia. Lanza el error si la consulta falla,
+ * para que no quede en caché como una materia sin fechas.
+ */
+export async function getFechasExamenes(materiaId: number): Promise<FechaExamenDetalle[]> {
+	"use cache"
+	cacheLife("hours")
+
 	const {data: datesData, error: datesError} = await staticSupabase
 		.from("fechas_examenes")
 		.select("id, fecha, resolucion:resoluciones(id, nombre, url)")
-		.eq("materia_id", Number(typedRow.materia?.id || 0))
+		.eq("materia_id", materiaId)
 
 	if (datesError) {
 		console.error("Error al obtener fechas de exámenes:", datesError)
+		throw new Error(datesError.message)
 	}
 
-	const fechasExamenes = (datesData || []).map(({id, fecha, resolucion}) => {
+	return (datesData || []).map(({id, fecha, resolucion}) => {
 		const resObj = Array.isArray(resolucion) ? resolucion[0] : resolucion
 		return {
 			id: Number(id),
@@ -952,23 +979,6 @@ export async function getMateriaDetalle(
 				:	null,
 		}
 	})
-
-	return {
-		id: Number(typedRow.materia?.id || 0),
-		nombre: typedRow.materia?.nombre || "",
-		slug: typedRow.materia?.slug || "",
-		dictados,
-		fechasExamenes,
-		plan: {
-			id: Number(typedRow.plan?.id || 0),
-			anioInicio: Number(typedRow.plan?.anio_inicio || 0),
-			carrera: {
-				nombre: typedRow.plan?.carreras?.nombre || "",
-				slug: typedRow.plan?.carreras?.slug || "",
-			},
-		},
-		correlativas,
-	}
 }
 
 // --- FUNCIONES DE CONSULTA PRIVADAS/USUARIO (CON REACT CACHE) ---
