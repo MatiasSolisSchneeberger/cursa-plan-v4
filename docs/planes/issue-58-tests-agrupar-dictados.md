@@ -2,9 +2,15 @@
 
 - **Issue:** [Escribir los tests de agruparDictados](https://github.com/MatiasSolisSchneeberger/cursa-plan-v4/issues/58)
 - **Historia:** HU-1 (issue 50), en `docs/specs/v4.1.md`
-- **Depende de:** issue 55, Instalar y configurar Vitest
+- **Depende de:** issue 55, Instalar y configurar Vitest (hecha: `npm test` corre y los tests importan con `@/`)
 - **Desbloquea:** issue 59, que implementa la función
 - **Los tests los escribe Matías.** Si sos un agente: explicá y revisá, pero no los escribas ni implementes la función.
+
+## Dónde va en la arquitectura
+
+`agruparDictados` es una regla de **dominio** (ver `docs/arquitectura.md`): recibe datos y devuelve datos, sin Supabase ni Next.js. Por eso sus tests no necesitan base ni mocks, y no lleva puerto.
+
+En la v4.1 queda en `utils/dictados.ts`, como dice la issue. En la v5.0 se mueve a `dominio/materia/` junto con sus tests; solo cambian los imports.
 
 ## Resultado esperado
 
@@ -54,6 +60,14 @@ export function agruparDictados(filas: FilaDictado[]): DictadosAgrupados {
 
 Cada test tiene tres partes: armar las filas, llamar a la función y comparar el resultado con lo que dice el contrato. Conviene empezar por "Sin filas" y seguir en el orden de la tabla.
 
+Como modelo está `utils/diasHabiles.test.ts`: usa `describe` para la función y un `test` por caso, con el nombre en español.
+
+Para ver el resultado cada vez que guardás:
+
+```powershell
+npm run test:watch -- utils/dictados.test.ts
+```
+
 | Caso de la issue                          | Qué comprobar                                                   | Error que detecta                                                     |
 | ----------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Sin filas                                 | Las dos listas vienen vacías                                    | Que devuelva un elemento vacío o falle                                |
@@ -70,7 +84,7 @@ Cada test tiene tres partes: armar las filas, llamar a la función y comparar el
 - **Comparar objetos:** `toBe` pide que sean el mismo objeto; `toEqual` compara el contenido.
 - **Orden recibido:** si los ids de prueba ya están ordenados, el test no nota si la función los reordena.
 - **Copias:** desde la base, cada fila trae su propio objeto de correlativas. Si todas las filas del test comparten el mismo, no se nota si la función compara por referencia.
-- **"Distintas" tiene varias formas:** puede cambiar la materia, la condición, el tipo o la cantidad de requisitos. `it.each` permite probarlas sin repetir el test.
+- **"Distintas" tiene varias formas:** puede cambiar la materia, la condición, el tipo o la cantidad de requisitos. `test.each` permite probarlas sin repetir el test.
 - **"Otro orden" también:** pueden cambiar de lugar los grupos, las condiciones y los requisitos.
 - **No comprobar de más:** al juntar correlativas en otro orden o con otro `id`, el contrato no dice cuál de las dos versiones se conserva. Un test que exija una rechazaría una función correcta.
 
@@ -96,7 +110,7 @@ npm run build
 
 Los dos tienen que terminar sin errores.
 
-`npm test` va a fallar hasta que se haga la issue 59, así que conviene no pasar esto a `master` antes.
+`npm test` va a fallar hasta que se haga la issue 59: los tests de `esDiaHabil` pasan y los de `agruparDictados` no. Como `AGENTS.md` pide que los tests pasen antes de crear un PR, **la 58 y la 59 van en el mismo PR**, en commits separados.
 
 ## Terminado cuando
 
@@ -107,7 +121,7 @@ Los dos tienen que terminar sin errores.
 Texto para el commit:
 
 ```text
-Test: agregar los tests de agruparDictados
+test: agregar los tests de agruparDictados
 
 Cubre los 7 casos de la issue 58. La función queda declarada sin
 implementar, así que los tests fallan hasta la issue 59.

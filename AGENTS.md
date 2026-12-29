@@ -8,7 +8,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## 1. Visión General del Proyecto
 - **Descripción:** El proyecto es una pagina web para ayudar a los alumnos a encontrar la información de las materias mas rápido y fácil. Lo mas importante son las correlativas y las fechas de exámenes.
-- **Arquitectura:** MVC.
+- **Arquitectura:** Hexagonal, en adopción gradual. Leé `docs/arquitectura.md` antes de crear o mover lógica.
 
 ## 2. Tech Stack
 - **Lenguaje:** TypeScript / Node.js 20+
@@ -34,6 +34,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 
 ### Principios de Arquitectura
+- **Capas:** el dominio no importa Next.js, React ni Supabase. Los casos de uso dependen de puertos (interfaces) y los adaptadores los cumplen.
+- **Adopción gradual:** no mover código existente a las capas nuevas salvo que la tarea lo pida. En la v4.1, las funciones puras nuevas van en `utils/`.
 - **Inyección de dependencias:** Siempre inyectar interfaces, no implementaciones concretas.
 - **Manejo de errores:** Lanzar excepciones de dominio personalizadas (`DomainException`), nunca devolver respuestas HTTP directas desde la capa de servicio.
 - **Inmutabilidad:** Preferir `const` y estructuras inmutables.
