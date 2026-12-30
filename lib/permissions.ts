@@ -25,22 +25,14 @@ export const AdminRoleGroup = [
 ]
 
 /**
- * Verifica si un rol dado es un rol de administración.
+ * Verifica si un rol es de administración. Tiene que coincidir con is_admin()
+ * en la base, que solo acepta "admin".
  *
  * @param role - Nombre del rol a evaluar
  * @returns true si el rol posee acceso administrativo
  */
 export function isAdminRole(role?: string | null): boolean {
-	if (!role) return false
-	const normalized = role.toLowerCase().trim()
-	if (normalized === "user" || normalized === "estudiante") return false
-	return (
-		normalized.includes("admin") ||
-		normalized.includes("gestor") ||
-		normalized.includes("moderador") ||
-		normalized.includes("auditor") ||
-		normalized.includes("soporte")
-	)
+	return role === "admin"
 }
 
 /**

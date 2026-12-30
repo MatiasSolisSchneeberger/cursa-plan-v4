@@ -1,6 +1,7 @@
 "use server"
 
 import {createClient} from "@/utils/supabase/server"
+import {createAdminClient} from "@/utils/supabase/admin"
 import {cookies, headers} from "next/headers"
 import {getCurrentUser} from "@/lib/auth"
 import {cache} from "react"
@@ -71,8 +72,14 @@ export async function setContacto(
 		return {success: false, error: "Datos inválidos"}
 	}
 
-	const cookieStore = await cookies()
-	const supabase = createClient(cookieStore)
+	// El navegador no tiene permiso para insertar mensajes ni usar el rate limit
+	let supabase: ReturnType<typeof createAdminClient>
+	try {
+		supabase = createAdminClient()
+	} catch (error) {
+		console.error("Error al preparar el envío del mensaje de contacto:", error)
+		return {success: false, error: "No se pudo guardar el mensaje"}
+	}
 	const clientIp = await getClientIp()
 
 	// Chequear rate limit (RPC; fail-closed)
@@ -263,13 +270,11 @@ export async function setPerfilUsuario(
 
 	// Si va a cambiar username, verificar que no esté en uso
 	if (validation.data.username) {
-		const {data: existingUser} = await supabase
-			.from("usuarios")
-			.select("id")
-			.eq("username", validation.data.username)
-			.maybeSingle()
+		const {data: disponible} = await supabase.rpc("username_disponible", {
+			p_username: validation.data.username,
+		})
 
-		if (existingUser && existingUser.id !== userId) {
+		if (disponible === false) {
 			return false
 		}
 	}
