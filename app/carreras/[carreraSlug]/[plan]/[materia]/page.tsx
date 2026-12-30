@@ -4,29 +4,28 @@ import Link from "next/link"
 import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import { createClient } from "@/utils/supabase/server"
-import { getMateriaDetalle, getFeriados } from "@/lib/carreras"
+import { getMateriaDetalle, getFechasExamenes, getFeriados } from "@/lib/carreras"
 import { getCurrentUser } from "@/lib/auth"
 import { getHoyLocal, parseFechaLocal } from "@/utils/diasHabiles"
 import { rutaPlan, rutaMateria } from "@/lib/rutas"
 import { urlAbsoluta } from "@/lib/site"
 import { MateriaEstadoSelector } from "@/sections/materia/MateriaEstadoSelector"
 import { ExamenCard } from "@/sections/materia/ExamenCard"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle, ItemDescription, ItemActions } from "@/components/ui/item"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle, ItemDescription } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
 import {
 	IconInfoCircle,
 	IconCalendar,
 	IconSchool,
 	IconArrowLeft,
-	IconCircleLetterA,
-	IconCircleLetterR,
 	IconChevronRight,
 	IconAlertCircle,
 	IconCalendarOff,
 } from "@tabler/icons-react"
 import type { EstadoMateria } from "@/types/materiaTypes"
-import type { Condicion, Requisito, RequisitoMateria } from "@/types/carrera"
+import { CorrelativasMateria } from "@/sections/materia/CorrelativasMateria"
+import type { Dictado } from "@/utils/dictados"
 
 interface PageProps {
 	params: Promise<{
@@ -50,9 +49,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 		if (!materiaData) {
 			return notFoundMetadata
 		}
+		// Con varios dictados puede haber varios años, así que no se menciona ninguno
+		const [dictado, ...otrosDictados] = materiaData.dictados
+		const anio = otrosDictados.length === 0 ? ` (${dictado.anio}º año)` : ""
+
 		return {
 			title: `${materiaData.nombre} — ${materiaData.plan.carrera.nombre}`,
-			description: `Correlativas para cursar y rendir, y próximas mesas de examen de ${materiaData.nombre} (${materiaData.anio}º año) en ${materiaData.plan.carrera.nombre}.`,
+			description: `Correlativas para cursar y rendir, y próximas mesas de examen de ${materiaData.nombre}${anio} en ${materiaData.plan.carrera.nombre}.`,
 			alternates: {
 				canonical: urlAbsoluta(
 					rutaMateria(materiaData.plan.carrera.slug, materiaData.plan.anioInicio, materiaData.slug)
@@ -64,28 +67,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 	}
 }
 
-function groupRequisitos(condiciones: Condicion[]) {
-	const regulares: RequisitoMateria[] = []
-	const aprobados: RequisitoMateria[] = []
-	const otros: Requisito[] = []
+function formatearPeriodo({ periodo, nroPeriodo }: Dictado) {
+	return periodo?.nombre ? `${periodo.nombre} - ${nroPeriodo}º Periodo` : `${nroPeriodo}º Periodo`
+}
 
-	condiciones.forEach(({ tipo, condicion, requisitos }) => {
-		if (tipo === "materia") {
-			requisitos.forEach((req) => {
-				if ("slug" in req) {
-					if (condicion === "aprobado") {
-						aprobados.push(req as RequisitoMateria)
-					} else {
-						regulares.push(req as RequisitoMateria)
-					}
-				}
-			})
-		} else {
-			otros.push(...requisitos)
-		}
-	})
+// Nombra un grupo de correlativas por sus orientaciones, o por el año si no tienen
+function tituloGrupo(dictados: Dictado[], idsMateriaPlan: number[]) {
+	const nombres = dictados
+		.filter(({ idMateriaPlan }) => idsMateriaPlan.includes(idMateriaPlan))
+		.map(({ orientacion, anio }) => orientacion?.nombre ?? `${anio}º Año`)
 
-	return { regulares, aprobados, otros }
+	return [...new Set(nombres)].join(", ")
 }
 
 export default async function MateriaDetailPage({ params }: PageProps) {
@@ -101,6 +93,10 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 		notFound()
 	}
 	const setFeriados = new Set(feriados)
+	// null significa que la consulta falló, que no es lo mismo que no tener mesas
+	const fechasExamenes = await getFechasExamenes(materia.id).catch(() => null)
+	const [dictado, ...otrosDictados] = materia.dictados
+	const tieneVariosDictados = otrosDictados.length > 0
 
 	// Obtener usuario autenticado y su estado actual para la materia
 	const userRes = await getCurrentUser()
@@ -109,12 +105,13 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 	const supabase = createClient(cookieStore)
 
 	let estadoActual: EstadoMateria = "Sin cursar"
-	if (user) {
+	// Con varios dictados el estado se marca desde el plan
+	if (user && !tieneVariosDictados) {
 		const { data: avance } = await supabase
 			.from("avances")
 			.select("estado")
 			.eq("user_id", user.id)
-			.eq("materia_plan_id", materia.idMateriaPlan)
+			.eq("materia_plan_id", dictado.idMateriaPlan)
 			.maybeSingle()
 
 		if (avance) {
@@ -122,21 +119,10 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 		}
 	}
 
-	// Correlativas
-	const correlativasCursar = materia.correlativas.find(({ tipo }) => tipo === "cursar")
-	const correlativasRendir = materia.correlativas.find(({ tipo }) => tipo === "rendir")
-	const cursarGroup = groupRequisitos(correlativasCursar?.condiciones || [])
-	const rendirGroup = groupRequisitos(correlativasRendir?.condiciones || [])
-
-	const hasCursarReqs =
-		cursarGroup.aprobados.length > 0 || cursarGroup.regulares.length > 0 || cursarGroup.otros.length > 0
-	const hasRendirReqs =
-		rendirGroup.aprobados.length > 0 || rendirGroup.regulares.length > 0 || rendirGroup.otros.length > 0
-
 	// Fechas de exámenes
 	const hoyLocal = getHoyLocal()
 
-	const fechasOrdenadas = (materia.fechasExamenes || [])
+	const fechasOrdenadas = (fechasExamenes ?? [])
 		.map(({ id, fecha, resolucion }) => ({
 			id,
 			fecha,
@@ -173,53 +159,85 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 						<div className="typeset">
 							<h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">{materia.nombre}</h1>
 						</div>
-						<div className="flex items-center gap-2">
-							<span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Estado:</span>
-							<MateriaEstadoSelector
-								materiaPlanId={materia.idMateriaPlan}
-								initialEstado={estadoActual}
-								isAuthenticated={Boolean(user?.id)}
-							/>
-						</div>
+						{tieneVariosDictados ?
+							<Button variant="outline" size="sm" render={<Link href={rutaPlan(carreraSlug, plan)} />}>
+								Marcá el estado desde el plan
+								<IconChevronRight className="size-4 ml-1" />
+							</Button>
+						:	<div className="flex items-center gap-2">
+								<span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Estado:</span>
+								<MateriaEstadoSelector
+									materiaPlanId={dictado.idMateriaPlan}
+									initialEstado={estadoActual}
+									isAuthenticated={Boolean(user?.id)}
+								/>
+							</div>
+						}
 					</CardHeader>
 					<CardContent className="text-muted-foreground">
-						<div className="flex flex-row flex-wrap gap-3 *:flex-1 *:min-w-xs *:max-w-lg">
-							<Item variant="outline" size="sm">
-								<ItemMedia>
-									<IconSchool className="size-5 text-primary" />
-								</ItemMedia>
-								<ItemContent>
-									<ItemTitle>Año</ItemTitle>
-									<ItemDescription className="font-semibold text-foreground">{materia.anio}º Año</ItemDescription>
-								</ItemContent>
-							</Item>
+						{tieneVariosDictados ?
+							<ItemGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+								{materia.dictados.map((item) => {
+									const { idMateriaPlan, anio, orientacion, nroOptativa } = item
+									const detalle = [
+										`${anio}º Año`,
+										formatearPeriodo(item),
+										nroOptativa ? `Optativa #${nroOptativa}` : null,
+									]
+										.filter(Boolean)
+										.join(" · ")
 
-							<Item variant="outline" size="sm">
-								<ItemMedia>
-									<IconCalendar className="size-5 text-primary" />
-								</ItemMedia>
-								<ItemContent>
-									<ItemTitle>Periodo</ItemTitle>
-									<ItemDescription className="font-semibold text-foreground">
-										{materia.periodo?.nombre ? `${materia.periodo.nombre} - ${materia.nroPeriodo}º Periodo` : `${materia.nroPeriodo}º Periodo`}
-									</ItemDescription>
-								</ItemContent>
-							</Item>
+									return (
+										<Item key={idMateriaPlan} variant="outline" size="sm">
+											<ItemMedia>
+												<IconSchool className="size-5 text-primary" />
+											</ItemMedia>
+											<ItemContent>
+												{orientacion && <ItemTitle>{orientacion.nombre}</ItemTitle>}
+												<ItemDescription className="font-semibold text-foreground">{detalle}</ItemDescription>
+											</ItemContent>
+										</Item>
+									)
+								})}
+							</ItemGroup>
+						:	<div className="flex flex-row flex-wrap gap-3 *:flex-1 *:min-w-xs *:max-w-lg">
+								<Item variant="outline" size="sm">
+									<ItemMedia>
+										<IconSchool className="size-5 text-primary" />
+									</ItemMedia>
+									<ItemContent>
+										<ItemTitle>Año</ItemTitle>
+										<ItemDescription className="font-semibold text-foreground">{dictado.anio}º Año</ItemDescription>
+									</ItemContent>
+								</Item>
 
-							<Item variant="outline" size="sm">
-								<ItemMedia>
-									<IconInfoCircle className="size-5 text-primary" />
-								</ItemMedia>
-								<ItemContent>
-									<ItemTitle>Tipo</ItemTitle>
-									<ItemDescription className="font-semibold text-foreground">
-										{materia.esOptativa ?
-											`Optativa ${materia.nroOptativa ? `#${materia.nroOptativa}` : ""}`
-										:	"Obligatoria"}
-									</ItemDescription>
-								</ItemContent>
-							</Item>
-						</div>
+								<Item variant="outline" size="sm">
+									<ItemMedia>
+										<IconCalendar className="size-5 text-primary" />
+									</ItemMedia>
+									<ItemContent>
+										<ItemTitle>Periodo</ItemTitle>
+										<ItemDescription className="font-semibold text-foreground">
+											{formatearPeriodo(dictado)}
+										</ItemDescription>
+									</ItemContent>
+								</Item>
+
+								<Item variant="outline" size="sm">
+									<ItemMedia>
+										<IconInfoCircle className="size-5 text-primary" />
+									</ItemMedia>
+									<ItemContent>
+										<ItemTitle>Tipo</ItemTitle>
+										<ItemDescription className="font-semibold text-foreground">
+											{dictado.nroOptativa ?
+												`Optativa #${dictado.nroOptativa}`
+											:	"Obligatoria"}
+										</ItemDescription>
+									</ItemContent>
+								</Item>
+							</div>
+						}
 					</CardContent>
 				</Card>
 			</div>
@@ -231,157 +249,16 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 					<p className="text-sm text-muted-foreground">Requisitos necesarios para cursar y rendir la asignatura.</p>
 				</div>
 
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-					{/* Cursar */}
-					<Card className="h-full">
-						<CardHeader>
-							<CardTitle className="text-lg">Correlativas para Cursar</CardTitle>
-							<CardDescription>Materias y requisitos necesarios para poder cursar esta materia.</CardDescription>
-						</CardHeader>
-						<CardContent>
-							{!hasCursarReqs ? (
-								<ItemGroup>
-									<Item variant="muted" size="sm">
-										<ItemMedia>
-											<IconCircleLetterA className="size-5 text-success" />
-										</ItemMedia>
-										<ItemContent>
-											<ItemTitle className="text-muted-foreground font-normal">
-												No requiere correlativas para cursar.
-											</ItemTitle>
-										</ItemContent>
-									</Item>
-								</ItemGroup>
-							) : (
-								<ItemGroup className="gap-3">
-									{cursarGroup.aprobados.map(({ id, slug, nombre }) => (
-										<Item key={id} variant="outline" render={<Link href={rutaMateria(carreraSlug, plan, slug)} />}>
-											<ItemMedia>
-												<IconCircleLetterA className="size-5 text-success" />
-											</ItemMedia>
-											<ItemContent>
-												<ItemTitle>{nombre}</ItemTitle>
-												<ItemDescription>Requisito: Aprobada</ItemDescription>
-											</ItemContent>
-											<ItemActions>
-												<IconChevronRight className="size-4 text-muted-foreground" />
-											</ItemActions>
-										</Item>
-									))}
-
-									{cursarGroup.regulares.map(({ id, slug, nombre }) => (
-										<Item key={id} variant="outline" render={<Link href={rutaMateria(carreraSlug, plan, slug)} />}>
-											<ItemMedia>
-												<IconCircleLetterR className="size-5 text-warning" />
-											</ItemMedia>
-											<ItemContent>
-												<ItemTitle>{nombre}</ItemTitle>
-												<ItemDescription>Requisito: Regularizada</ItemDescription>
-											</ItemContent>
-											<ItemActions>
-												<IconChevronRight className="size-4 text-muted-foreground" />
-											</ItemActions>
-										</Item>
-									))}
-
-									{cursarGroup.otros.map((req, idx) => {
-										let text = "Requisito especial"
-										if ("porcentaje" in req) {
-											text = `${req.porcentaje}% de materias aprobadas`
-										} else if ("nota" in req && req.nota) {
-											text = req.nota
-										}
-										return (
-											<Item key={idx} variant="muted">
-												<ItemMedia>
-													<IconInfoCircle className="size-5 text-info" />
-												</ItemMedia>
-												<ItemContent>
-													<ItemTitle>{text}</ItemTitle>
-												</ItemContent>
-											</Item>
-										)
-									})}
-								</ItemGroup>
-							)}
-						</CardContent>
-					</Card>
-
-					{/* Rendir */}
-					<Card className="h-full">
-						<CardHeader>
-							<CardTitle className="text-lg">Correlativas para Rendir</CardTitle>
-							<CardDescription>Materias y requisitos necesarios para poder rendir el examen final.</CardDescription>
-						</CardHeader>
-						<CardContent>
-							{!hasRendirReqs ? (
-								<ItemGroup>
-									<Item variant="muted" size="sm">
-										<ItemMedia>
-											<IconCircleLetterA className="size-5 text-success" />
-										</ItemMedia>
-										<ItemContent>
-											<ItemTitle className="text-muted-foreground font-normal">
-												No requiere correlativas para rendir.
-											</ItemTitle>
-										</ItemContent>
-									</Item>
-								</ItemGroup>
-							) : (
-								<ItemGroup className="gap-3">
-									{rendirGroup.aprobados.map(({ id, slug, nombre }) => (
-										<Item key={id} variant="outline" render={<Link href={rutaMateria(carreraSlug, plan, slug)} />}>
-											<ItemMedia>
-												<IconCircleLetterA className="size-5 text-success" />
-											</ItemMedia>
-											<ItemContent>
-												<ItemTitle>{nombre}</ItemTitle>
-												<ItemDescription>Requisito: Aprobada</ItemDescription>
-											</ItemContent>
-											<ItemActions>
-												<IconChevronRight className="size-4 text-muted-foreground" />
-											</ItemActions>
-										</Item>
-									))}
-
-									{rendirGroup.regulares.map(({ id, slug, nombre }) => (
-										<Item key={id} variant="outline" render={<Link href={rutaMateria(carreraSlug, plan, slug)} />}>
-											<ItemMedia>
-												<IconCircleLetterR className="size-5 text-warning" />
-											</ItemMedia>
-											<ItemContent>
-												<ItemTitle>{nombre}</ItemTitle>
-												<ItemDescription>Requisito: Regularizada</ItemDescription>
-											</ItemContent>
-											<ItemActions>
-												<IconChevronRight className="size-4 text-muted-foreground" />
-											</ItemActions>
-										</Item>
-									))}
-
-									{rendirGroup.otros.map((req, idx) => {
-										let text = "Requisito especial"
-										if ("porcentaje" in req) {
-											text = `${req.porcentaje}% de materias aprobadas`
-										} else if ("nota" in req && req.nota) {
-											text = req.nota
-										}
-										return (
-											<Item key={idx} variant="muted">
-												<ItemMedia>
-													<IconInfoCircle className="size-5 text-info" />
-												</ItemMedia>
-												<ItemContent>
-													<ItemTitle>{text}</ItemTitle>
-												</ItemContent>
-											</Item>
-										)
-									})}
-								</ItemGroup>
-							)}
-						</CardContent>
-					</Card>
-				</div>
+				{materia.correlativas.map(({ idsMateriaPlan, grupos }) => (
+					<div key={idsMateriaPlan.join("-")} className="flex flex-col gap-3">
+						{materia.correlativas.length > 1 && (
+							<h3 className="text-base font-semibold tracking-tight">
+								{tituloGrupo(materia.dictados, idsMateriaPlan)}
+							</h3>
+						)}
+						<CorrelativasMateria grupos={grupos} carreraSlug={carreraSlug} plan={plan} />
+					</div>
+				))}
 			</div>
 
 			{/* SECCIÓN MESAS DE EXÁMENES */}
@@ -404,7 +281,16 @@ export default async function MateriaDetailPage({ params }: PageProps) {
 						</ItemContent>
 					</Item>
 
-					{fechasOrdenadas.length === 0 ? (
+					{fechasExamenes === null ? (
+						<Card>
+							<CardContent className="flex items-center gap-3 py-6">
+								<IconAlertCircle className="size-5 text-warning" />
+								<span className="text-muted-foreground">
+									No pudimos cargar las mesas. Probá de nuevo en unos minutos.
+								</span>
+							</CardContent>
+						</Card>
+					) : fechasOrdenadas.length === 0 ? (
 						<Card>
 							<CardContent className="flex items-center gap-3 py-6">
 								<IconCalendarOff className="size-5 text-muted-foreground" />

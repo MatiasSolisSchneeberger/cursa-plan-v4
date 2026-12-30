@@ -1,5 +1,6 @@
 import {createClient} from "@/utils/supabase/server"
 import {cookies} from "next/headers"
+import {agruparDictados} from "@/utils/dictados"
 import {formatearCorrelativas} from "@/utils/transformData"
 import type {GrupoCorrelativa, MateriaJSON} from "@/types/carrera"
 import type {EstadoMateria} from "@/types/materiaTypes"
@@ -14,6 +15,7 @@ import type {
 	DatosDashboardUsuario,
 	DatosSeguimientoPlan,
 	DatosMateriaDetalle,
+	FechaExamenDetalle,
 	PerfilUsuario,
 	TurnoExamenBD,
 	InscripcionBD,
@@ -889,29 +891,80 @@ export async function getMateriaDetalle(
 		query = query.eq("plan.id", planIdOrYear)
 	}
 
-	const {data, error} = await query.maybeSingle()
+	const {data, error} = await query
 
 	if (error) {
 		console.error(`Error al obtener detalle de materia ${materiaSlug}:`, error)
 		throw new Error(error.message)
 	}
 
-	if (!data) {
+	// Una materia puede tener varias filas en el plan, una por cada dictado
+	const rows = (data || []) as unknown as MateriaDetalleQueryRow[]
+
+	if (rows.length === 0) {
 		return null
 	}
 
-	const typedRow = data as unknown as MateriaDetalleQueryRow
+	const [typedRow] = rows
+	const rowsOrdenadas = [...rows].sort(
+		(a, b) =>
+			a.anio - b.anio ||
+			a.nro_periodo - b.nro_periodo ||
+			(a.orientacion?.nombre || "").localeCompare(b.orientacion?.nombre || ""),
+	)
+
+	const {dictados, correlativas} = agruparDictados(
+		rowsOrdenadas.map(({id, anio, nro_periodo, nro_optativa, periodo, orientacion, correlativas}) => ({
+			idMateriaPlan: Number(id),
+			anio: Number(anio),
+			nroPeriodo: Number(nro_periodo),
+			periodo:
+				periodo ?
+					{id: Number(periodo.id), slug: periodo.slug || "", nombre: periodo.nombre || ""}
+				:	null,
+			orientacion:
+				orientacion ? {nombre: orientacion.nombre || "", slug: orientacion.slug || ""} : null,
+			nroOptativa: nro_optativa ? Number(nro_optativa) : null,
+			correlativas: procesarCorrelativas(correlativas || []),
+		})),
+	)
+
+	return {
+		id: Number(typedRow.materia?.id || 0),
+		nombre: typedRow.materia?.nombre || "",
+		slug: typedRow.materia?.slug || "",
+		dictados,
+		plan: {
+			id: Number(typedRow.plan?.id || 0),
+			anioInicio: Number(typedRow.plan?.anio_inicio || 0),
+			carrera: {
+				nombre: typedRow.plan?.carreras?.nombre || "",
+				slug: typedRow.plan?.carreras?.slug || "",
+			},
+		},
+		correlativas,
+	}
+}
+
+/**
+ * Obtiene las mesas de examen de una materia. Lanza el error si la consulta falla,
+ * para que no quede en caché como una materia sin fechas.
+ */
+export async function getFechasExamenes(materiaId: number): Promise<FechaExamenDetalle[]> {
+	"use cache"
+	cacheLife("hours")
 
 	const {data: datesData, error: datesError} = await staticSupabase
 		.from("fechas_examenes")
 		.select("id, fecha, resolucion:resoluciones(id, nombre, url)")
-		.eq("materia_id", Number(typedRow.materia?.id || 0))
+		.eq("materia_id", materiaId)
 
 	if (datesError) {
 		console.error("Error al obtener fechas de exámenes:", datesError)
+		throw new Error(datesError.message)
 	}
 
-	const fechasExamenes = (datesData || []).map(({id, fecha, resolucion}) => {
+	return (datesData || []).map(({id, fecha, resolucion}) => {
 		const resObj = Array.isArray(resolucion) ? resolucion[0] : resolucion
 		return {
 			id: Number(id),
@@ -926,42 +979,6 @@ export async function getMateriaDetalle(
 				:	null,
 		}
 	})
-
-	return {
-		id: Number(typedRow.materia?.id || 0),
-		idMateriaPlan: Number(typedRow.id),
-		nombre: typedRow.materia?.nombre || "",
-		slug: typedRow.materia?.slug || "",
-		esOptativa: !!typedRow.nro_optativa,
-		nroOptativa: typedRow.nro_optativa ? Number(typedRow.nro_optativa) : null,
-		orientacion:
-			typedRow.orientacion ?
-				{
-					nombre: typedRow.orientacion.nombre || "",
-					slug: typedRow.orientacion.slug || "",
-				}
-			:	null,
-		anio: Number(typedRow.anio),
-		nroPeriodo: Number(typedRow.nro_periodo),
-		periodo:
-			typedRow.periodo ?
-				{
-					id: Number(typedRow.periodo.id),
-					slug: typedRow.periodo.slug || "",
-					nombre: typedRow.periodo.nombre || "",
-				}
-			:	null,
-		fechasExamenes,
-		plan: {
-			id: Number(typedRow.plan?.id || 0),
-			anioInicio: Number(typedRow.plan?.anio_inicio || 0),
-			carrera: {
-				nombre: typedRow.plan?.carreras?.nombre || "",
-				slug: typedRow.plan?.carreras?.slug || "",
-			},
-		},
-		correlativas: procesarCorrelativas(typedRow.correlativas || []),
-	}
 }
 
 // --- FUNCIONES DE CONSULTA PRIVADAS/USUARIO (CON REACT CACHE) ---

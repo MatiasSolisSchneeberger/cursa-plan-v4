@@ -1,4 +1,5 @@
-import type { MateriaJSON, GrupoCorrelativa } from "./carrera";
+import type { DictadosAgrupados } from "@/utils/dictados";
+import type { MateriaJSON } from "./carrera";
 import type { EstadoMateria } from "./materiaTypes";
 
 // --- INTERFACES PARA LA AGRUPACIÓN POR ORIENTACIÓN ---
@@ -220,16 +221,9 @@ export interface FechaExamenDetalle {
 
 export interface DatosMateriaDetalle {
 	id: number;
-	idMateriaPlan: number;
 	nombre: string;
 	slug: string;
-	esOptativa: boolean;
-	nroOptativa: number | null;
-	orientacion: { id?: number; nombre: string; slug: string } | null;
-	anio: number;
-	nroPeriodo: number;
-	periodo: { id: number; slug: string; nombre: string } | null;
-	fechasExamenes: FechaExamenDetalle[];
+	dictados: DictadosAgrupados["dictados"];
 	plan: {
 		id: number;
 		anioInicio: number;
@@ -238,7 +232,7 @@ export interface DatosMateriaDetalle {
 			slug: string;
 		};
 	};
-	correlativas: GrupoCorrelativa[];
+	correlativas: DictadosAgrupados["correlativas"];
 }
 
 // 8. Interfaces para Perfil y Dashboard Extendido

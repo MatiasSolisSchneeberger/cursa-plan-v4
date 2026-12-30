@@ -24,12 +24,19 @@ export default async function Image({ params }: Props) {
 			})
 		}
 
+		// Con varios dictados no hay un único año ni período para mostrar
+		const [dictado, ...otrosDictados] = materiaData.dictados
+
 		return new ImageResponse(
 			<OgImage
 				tipo="materia"
 				titulo={materiaData.nombre}
 				subtitulo={materiaData.plan.carrera.nombre}
-				metadata={[`${materiaData.anio}º año`, `${materiaData.nroPeriodo}º cuatrimestre`]}
+				metadata={
+					otrosDictados.length === 0 ?
+						[`${dictado.anio}º año`, `${dictado.nroPeriodo}º cuatrimestre`]
+					:	[]
+				}
 			/>,
 			{
 				...size,

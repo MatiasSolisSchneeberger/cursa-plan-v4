@@ -44,6 +44,15 @@ La orientación opcional del requisito existe por casos como Ecología Animal, q
 - Cada alumno ve y cambia solo sus avances y favoritos.
 - Nadie puede cambiar su propio rol.
 
+## Columnas de control
+
+Las tablas de datos académicos llevan `created_at`, `updated_at` y `active`, con los mismos nombres que ya usa `carreras`.
+
+- `created_at` y `updated_at` los completa la base, no la aplicación.
+- Dar de baja es poner `active` en falso, sin borrar la fila.
+- Las consultas públicas solo muestran filas activas.
+- Las relaciones que apuntan a datos académicos usan `ON DELETE RESTRICT`, sin cascada: la base rechaza borrar una fila mientras otras dependan de ella, como una materia con correlativas, fechas o avances. Borrar una cuenta sigue eliminando sus avances y favoritos.
+
 ## Terminado cuando
 
 - Matías aprobó el DBML después de probarlo con Sistemas 2025 y Biológicas 2014.
