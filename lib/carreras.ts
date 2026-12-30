@@ -956,7 +956,7 @@ export async function getFechasExamenes(materiaId: number): Promise<FechaExamenD
 
 	const {data: datesData, error: datesError} = await staticSupabase
 		.from("fechas_examenes")
-		.select("id, fecha, resolucion:resoluciones(id, nombre, url)")
+		.select("id, fecha, resolucion:resoluciones(id, nombre, url, fecha)")
 		.eq("materia_id", materiaId)
 
 	if (datesError) {
@@ -975,6 +975,7 @@ export async function getFechasExamenes(materiaId: number): Promise<FechaExamenD
 						id: Number(resObj.id),
 						nombre: resObj.nombre as string,
 						url: (resObj.url as string | null) || null,
+						fecha: (resObj.fecha as string | null) || null,
 					}
 				:	null,
 		}

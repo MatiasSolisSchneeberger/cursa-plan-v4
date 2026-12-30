@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 			},
 		}
 	} catch {
-		return notFoundMetadata
+		return { title: "No pudimos cargar la materia" }
 	}
 }
 

@@ -211,6 +211,7 @@ export interface ResolucionDetalle {
 	id: number;
 	nombre: string;
 	url: string | null;
+	fecha: string | null;
 }
 
 export interface FechaExamenDetalle {
