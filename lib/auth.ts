@@ -8,7 +8,7 @@ import type { AuthResponse, SignInData, SignUpData, Usuario } from "@/types/auth
 import { urlAbsoluta } from "@/lib/site"
 
 /**
- * Registra a un nuevo usuario en Supabase Auth y sincroniza su perfil en la tabla public.usuarios.
+ * Registra a un nuevo usuario en Supabase Auth. El perfil en public.usuarios lo crea un trigger.
  *
  * @param data - Datos requeridos para el registro (email, password, username, fullName, etc.)
  * @returns AuthResponse con el resultado de la operación
@@ -27,13 +27,11 @@ export async function signUp(data: SignUpData): Promise<AuthResponse<{ userId: s
 	const supabase = createClient(cookieStore)
 
 	// Verificar si el username ya está registrado en public.usuarios
-	const { data: existingUser } = await supabase
-		.from("usuarios")
-		.select("id")
-		.eq("username", username.trim())
-		.maybeSingle()
+	const { data: disponible } = await supabase.rpc("username_disponible", {
+		p_username: username.trim(),
+	})
 
-	if (existingUser) {
+	if (disponible === false) {
 		return {
 			success: false,
 			error: "El nombre de usuario ya está en uso. Por favor elige otro.",
@@ -68,22 +66,6 @@ export async function signUp(data: SignUpData): Promise<AuthResponse<{ userId: s
 			success: false,
 			error: "No se pudo obtener el identificador del usuario registrado.",
 		}
-	}
-
-	// Respaldo manual en public.usuarios por si el trigger SQL no estuviera activo
-	const { error: profileError } = await supabase
-		.from("usuarios")
-		.upsert({
-			id: userId,
-			username: username.trim(),
-			full_name: fullName.trim(),
-			avatar_url: avatarUrl || null,
-			icon: icon || null,
-			updated_at: new Date().toISOString(),
-		}, { onConflict: "id" })
-
-	if (profileError) {
-		console.warn("Aviso: No se pudo insertar manualmente en public.usuarios (posiblemente insertado por trigger):", profileError.message)
 	}
 
 	return {
