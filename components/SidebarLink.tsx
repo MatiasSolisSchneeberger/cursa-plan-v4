@@ -12,24 +12,22 @@ interface SidebarLinkProps {
 	className?: string
 }
 
+function subscribeToHash(onChange: () => void) {
+	window.addEventListener("hashchange", onChange)
+	window.addEventListener("popstate", onChange)
+	return () => {
+		window.removeEventListener("hashchange", onChange)
+		window.removeEventListener("popstate", onChange)
+	}
+}
+
 export default function SidebarLink({ href, children, icon, className }: SidebarLinkProps) {
 	const pathname = usePathname()
-	const [currentHash, setCurrentHash] = React.useState("")
-
-	React.useEffect(() => {
-		setCurrentHash(window.location.hash)
-
-		const handleHashChange = () => {
-			setCurrentHash(window.location.hash)
-		}
-
-		window.addEventListener("hashchange", handleHashChange)
-		window.addEventListener("popstate", handleHashChange)
-		return () => {
-			window.removeEventListener("hashchange", handleHashChange)
-			window.removeEventListener("popstate", handleHashChange)
-		}
-	}, [])
+	const currentHash = React.useSyncExternalStore(
+		subscribeToHash,
+		() => window.location.hash,
+		() => "",
+	)
 
 	const [targetPath, targetHash] = href.split("#")
 	const isPathMatch = pathname === targetPath
