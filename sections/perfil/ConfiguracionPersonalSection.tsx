@@ -37,7 +37,7 @@ export default function ConfiguracionPersonalSection({ user, email = "" }: Confi
 		setIsSavingProfile(true)
 
 		try {
-			const success = await setPerfilUsuario({
+			const {success, error} = await setPerfilUsuario({
 				fullName: fullName.trim(),
 				username: username.trim(),
 			})
@@ -46,7 +46,7 @@ export default function ConfiguracionPersonalSection({ user, email = "" }: Confi
 				setProfileMessage({ type: "success", text: "Tu información de perfil se actualizó correctamente." })
 				router.refresh()
 			} else {
-				setProfileMessage({ type: "error", text: "No se pudo actualizar el perfil. Inténtalo de nuevo." })
+				setProfileMessage({ type: "error", text: error ?? "No se pudo actualizar el perfil. Inténtalo de nuevo." })
 			}
 		} catch {
 			setProfileMessage({ type: "error", text: "Ocurrió un error inesperado al guardar los cambios." })

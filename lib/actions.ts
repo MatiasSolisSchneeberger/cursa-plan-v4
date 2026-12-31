@@ -40,6 +40,8 @@ const contactoSchema = z.object({
 	etiqueta: z.enum(["general", "error-datos", "bug", "sugerencia"]),
 })
 
+const USERNAME_EN_USO = "El nombre de usuario ya está en uso. Por favor elige otro."
+
 const estadoMateriaSchema = z.enum(["Sin cursar", "Cursando", "Regular", "Aprobado", "Libre"])
 
 const perfilSchema = z.object({
@@ -253,20 +255,20 @@ export async function setEstadoMateria(
  * Actualiza el perfil del usuario autenticado.
  *
  * @param datos - Campos del perfil a modificar (username, fullName, avatarUrl, icon)
- * @returns true si la actualización tuvo éxito, false en caso contrario
+ * @returns {success, error?} - error trae el texto para mostrarle al usuario
  */
 export async function setPerfilUsuario(
 	datos: DatosActualizacionPerfil
-): Promise<boolean> {
+): Promise<{success: boolean; error?: string}> {
 	const cookieStore = await cookies()
 	const supabase = createClient(cookieStore)
 
 	const userId = await getUserIdAutenticado()
-	if (!userId) return false
+	if (!userId) return {success: false}
 
 	// Validar datos
 	const validation = perfilSchema.safeParse(datos)
-	if (!validation.success) return false
+	if (!validation.success) return {success: false}
 
 	// Si va a cambiar username, verificar que no esté en uso
 	if (validation.data.username) {
@@ -275,7 +277,7 @@ export async function setPerfilUsuario(
 		})
 
 		if (disponible === false) {
-			return false
+			return {success: false, error: USERNAME_EN_USO}
 		}
 	}
 
@@ -295,8 +297,9 @@ export async function setPerfilUsuario(
 
 	if (error) {
 		console.error("Error al actualizar perfil de usuario:", error)
-		return false
+		// 23505: otro usuario tomó el nombre entre la consulta y el guardado
+		return {success: false, error: error.code === "23505" ? USERNAME_EN_USO : undefined}
 	}
 
-	return true
+	return {success: true}
 }
