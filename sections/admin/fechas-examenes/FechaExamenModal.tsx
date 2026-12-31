@@ -396,7 +396,7 @@ export default function FechaExamenModal({
 						</div>
 						<DialogTitle className="text-base font-bold">Resolución sin URL</DialogTitle>
 						<DialogDescription className="text-xs text-muted-foreground leading-normal">
-							Estás a punto de crear la resolución <strong>"{nuevaResolucionNombre}"</strong> sin haber especificado una URL oficial.
+							Estás a punto de crear la resolución <strong>&quot;{nuevaResolucionNombre}&quot;</strong> sin haber especificado una URL oficial.
 							<br /><br />
 							¿Deseas continuar y guardarla sin URL (en nulo)?
 						</DialogDescription>

@@ -1,8 +1,8 @@
 "use client"
 
-import { useScroll, useMotionValueEvent } from "motion/react"
+import { useScroll, useMotionValueEvent, useReducedMotion } from "motion/react"
 import { motion } from "motion/react"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 
 interface NavbarShellProps {
 	children: React.ReactNode
@@ -11,15 +11,7 @@ interface NavbarShellProps {
 export default function NavbarShell({ children }: NavbarShellProps) {
 	const { scrollY } = useScroll()
 	const [condensed, setCondensed] = useState(false)
-	const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-
-	useEffect(() => {
-		const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
-		setPrefersReducedMotion(mq.matches)
-		const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
-		mq.addEventListener("change", handler)
-		return () => mq.removeEventListener("change", handler)
-	}, [])
+	const prefersReducedMotion = useReducedMotion()
 
 	useMotionValueEvent(scrollY, "change", (latest) => {
 		// Hiéresis: bajar a 24px para condensar, subir a 8px para expandir
